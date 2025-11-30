@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Switch</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<h1>Smart Switch Control Panel</h1>
+
+<div class="container">
+
+    <div class="relay">
+        <h2>Relay 1</h2>
+        <button onclick="control('relay1','on')">ON</button>
+        <button onclick="control('relay1','off')">OFF</button>
+    </div>
+
+    <div class="relay">
+        <h2>Relay 2</h2>
+        <button onclick="control('relay2','on')">ON</button>
+        <button onclick="control('relay2','off')">OFF</button>
+    </div>
+
+    <div class="relay">
+        <h2>Relay 3</h2>
+        <button onclick="control('relay3','on')">ON</button>
+        <button onclick="control('relay3','off')">OFF</button>
+    </div>
+
+    <div class="relay">
+        <h2>Relay 4</h2>
+        <button onclick="control('relay4','on')">ON</button>
+        <button onclick="control('relay4','off')">OFF</button>
+    </div>
+
+</div>
+
+<div class="all">
+    <button class="allbtn" onclick="allRelays('on')">TURN ALL ON</button>
+    <button class="allbtn" onclick="allRelays('off')">TURN ALL OFF</button>
+</div>
+
+<script>
+function control(relay, action) {
+    fetch("/control", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({relay: relay, action: action})
+    }).then(r => r.json()).then(data => console.log(data));
+}
+
+function allRelays(action) {
+    fetch("/all", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action: action})
+    }).then(r => r.json()).then(data => console.log(data));
+}
+</script>
+
+</body>
+</html>
