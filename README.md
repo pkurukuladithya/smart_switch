@@ -1,304 +1,94 @@
-# 🏠 Smart Switch IoT Control System
+# Smart Switch – Cloud IoT Relay Controller 🌐💡
 
-Complete IoT smart switch system with web interface, MQTT bridge, and Arduino control.
+Developed by **Praveena Kurukuladithya**  
+Computer Science & Engineering student  
+Live demo: https://praveena-cloud-iot.netlify.app/
 
----
+## Overview
+Smart Switch is a cloud-connected 4‑relay controller. A hosted web app publishes MQTT commands to HiveMQ Cloud; a gateway on your PC receives them and drives an Arduino over serial to toggle relays. The system also reports relay state back to MQTT so UIs can mirror the real device.
 
-## 🚀 Quick Start (30 seconds)
+## Architecture (big picture)
+- 🌐 **Cloud broker (HiveMQ Cloud)**: secure MQTT (TLS) endpoints for command/state topics.
+- 🖥️ **Gateway (PC/Windows)**: Python MQTT→Serial bridge (CLI or GUI EXE) subscribes to commands and forwards to Arduino on COM3.
+- 🔌 **Arduino + 4‑relay board**: listens for serial commands like `1:ON`, switches pins 7/6/5/4 (active LOW), and replies with `ACK:<relay>:<state>`.
+- 🖥️ **Frontend (Netlify)**: Web UI that publishes commands and listens for state to update toggles in real time.
+- 🏠 **Local Flask app (optional)**: simple LAN-only relay toggler via serial.
 
-### Windows Users
-1. **Double-click** `start.bat` in the project folder
-2. Open browser to: `http://localhost:5000`
-3. Done! 🎉
+## Data flow
+1) Frontend (browser) → MQTT `home/smart_switch/relay/<relay>` with `ON/OFF`.
+2) Gateway subscribes, writes `<relay>:<payload>\n` to Arduino on serial (COM3, 9600 baud).
+3) Arduino executes, prints `ACK:<relay>:<state>`.
+4) Gateway publishes state to `home/smart_switch/state/<relay>` (ALL also fans out to 1‑4).
+5) Frontend subscribes to state and updates UI toggles.
 
-### Command Line
-```cmd
+## Topics and protocol
+- Command: `home/smart_switch/relay/<relay>` (`1`, `2`, `3`, `4`, `ALL`) payload `ON` or `OFF`.
+- State: `home/smart_switch/state/<relay>` payload `ON` or `OFF`.
+- Bridge status (reserved): `home/smart_switch/bridge/status` (online/offline).
+- Serial command format: `<relay>:<ON|OFF>\n`
+- Serial ACK format: `ACK:<relay>:<ON|OFF>`
+
+## Components
+- `gateway/serial_mqtt_bridge.py` — minimal CLI bridge, hard-coded broker/serial.
+- `gateway/gateway_gui.py` — Tkinter GUI (auto-starts bridge, shows MQTT/serial status, live logs, relay state line). Build to EXE with PyInstaller.
+- `arduino/smart_switch.ino/smart_switch.ino.ino` — Arduino sketch driving relays on pins 7/6/5/4 (active LOW).
+- `Frontend/index.html` — Tailwind-based UI; connects to HiveMQ over WSS, publishes commands, listens for state, ignores retained state on load, defaults UI to OFF.
+- `app/app.py` — optional Flask LAN controller that writes directly to serial.
+
+## Running the gateway (GUI)
+1) Install deps (once):
+   ```powershell
+   cd C:\Users\ictpr\Desktop\python\smart_switch
+   pip install -r gateway\requirements.txt
+   ```
+2) Launch GUI:
+   ```powershell
+   cd gateway
+   python gateway_gui.py
+   ```
+   - Opens COM3 @ 9600, connects to HiveMQ, shows MQTT/Serial/Relay status.
+   - “Reset State View” resets display to OFF (retained MQTT states are ignored).
+
+## Building the GUI as an EXE (Windows)
+```powershell
+cd C:\Users\ictpr\Desktop\python\smart_switch\gateway
+pyinstaller --noconsole --onefile gateway_gui.py
+# output: gateway\dist\gateway_gui.exe
+```
+
+## Running the gateway (CLI)
+```powershell
 cd C:\Users\ictpr\Desktop\python\smart_switch
-python web_app.py
+python gateway/serial_mqtt_bridge.py
 ```
 
----
+## Frontend
+- Deployed at: https://praveena-cloud-iot.netlify.app/
+- Reads `window.SMART_SWITCH_CONFIG` overrides; defaults point to the HiveMQ cluster in code.
+- UI defaults all relays to OFF on load; ignores retained state messages so startup isn’t flipped by history.
+- “Reset view” sets UI back to OFF (does not send commands).
 
-## 📋 System Requirements
-
-- ✅ Python 3.7+
-- ✅ Arduino with smart_switch.ino uploaded
-- ✅ Arduino connected to COM3 (or update in code)
-- ✅ Internet connection (for HiveMQ MQTT broker)
-
----
-
-## 📦 Installation
-
-### 1. Install Python Dependencies
-```cmd
-pip install flask pyserial paho-mqtt
+## Local Flask (optional LAN control)
+```powershell
+cd C:\Users\ictpr\Desktop\python\smart_switch\app
+python app.py
+# open http://localhost:5000
 ```
 
-### 2. Verify Arduino Setup
-- Upload `arduino/smart_switch.ino/smart_switch.ino.ino` to your Arduino board
-- Relays connected to pins: 7, 6, 5, 4
-- Serial baud rate: 9600
+## Hardware notes
+- Arduino pins: 7, 6, 5, 4 → relay IN1–IN4 (active LOW). Default power-up is OFF (HIGH).
+- Keep Serial Monitor closed while the gateway runs; only one process can own COM3.
+- If using a different port/baud, update `SERIAL_PORT` / `BAUD_RATE` in gateway files and the Flask app.
 
-### 3. Run the System
-```cmd
-python web_app.py
-```
+## Security checklist
+- Rotate broker credentials before sharing code; avoid committing real usernames/passwords.
+- Use separate MQTT creds per device with least privilege.
+- Keep broker TLS enabled (default with HiveMQ Cloud).
 
----
+## Troubleshooting
+- No relay toggle: check COM port ownership, wiring, relay board power/GND shared, pins match 7/6/5/4, and baud 9600.
+- UI stuck with old states: click “Reset view”; retained states are ignored by design.
+- MQTT connect errors: verify broker host/port/creds and internet access; HiveMQ serverless requires TLS.
 
-## 🌐 Access URLs
-
-| Access Point | URL | Use Case |
-|---|---|---|
-| Local Computer | `http://localhost:5000` | Testing on same PC |
-| Same Network | `http://192.168.x.x:5000` | Mobile, tablet, other PCs |
-| Internet | `http://public-ip:5000` | Remote access (needs port forward) |
-
----
-
-## 🏗️ Project Structure
-
-```
-smart_switch/
-├── web_app.py                    ← START HERE (Main Flask app)
-├── start.bat                     ← Batch script for Windows
-├── HOSTING_GUIDE.md              ← Detailed hosting instructions
-├── app/                          ← Old project (direct serial)
-│   ├── app.py
-│   ├── static/style.css
-│   └── templates/index.html
-├── web/                          ← Main web interface (MQTT)
-│   └── static/index.html         ← Frontend (relay controls)
-├── gateway/                      ← MQTT ↔ Serial bridge
-│   ├── serial_mqtt_bridge.py     ← Bridges MQTT to Arduino
-│   ├── serial_controller.py      ← Helper class
-│   └── requirements.txt
-└── arduino/                      ← Firmware
-    └── smart_switch.ino/
-        └── smart_switch.ino.ino  ← Upload this to Arduino
-```
-
----
-
-## 🔧 Architecture
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                    WEB BROWSER                          │
-│          (http://localhost:5000)                        │
-└──────────────────┬──────────────────────────────────────┘
-                   │
-┌──────────────────▼──────────────────────────────────────┐
-│            web_app.py (Flask Server)                    │
-│              Port: 5000                                 │
-└──────────────────┬──────────────────────────────────────┘
-                   │
-┌──────────────────▼──────────────────────────────────────┐
-│        web/static/index.html (MQTT Client)             │
-│      Publishes to: home/smart_switch/cmd               │
-│      Subscribes to: home/smart_switch/status           │
-└──────────────────┬──────────────────────────────────────┘
-                   │ MQTT over WebSocket
-┌──────────────────▼──────────────────────────────────────┐
-│         broker.hivemq.com (MQTT Broker)                │
-└──────────────────┬──────────────────────────────────────┘
-                   │ MQTT
-┌──────────────────▼──────────────────────────────────────┐
-│   gateway/serial_mqtt_bridge.py (MQTT Subscriber)      │
-│    Listens for MQTT → Sends Serial Commands            │
-└──────────────────┬──────────────────────────────────────┘
-                   │ Serial (COM3, 9600 baud)
-┌──────────────────▼──────────────────────────────────────┐
-│               Arduino Microcontroller                   │
-│         Controls Relays (pins 7, 6, 5, 4)             │
-└─────────────────────────────────────────────────────────┘
-```
-
----
-
-## 🎮 How to Use
-
-### Web Interface
-1. Open `http://localhost:5000` in browser
-2. You'll see relay control buttons (R1, R2, R3, R4)
-3. Click to send ON/OFF commands
-4. See command log at the bottom
-
-### Controls
-- **R1/R2/R3/R4 buttons** - Turn individual relays on/off
-- **ALL ON** - Turn all relays on
-- **ALL OFF** - Turn all relays off
-- **Log window** - Shows all commands sent
-
----
-
-## 🔌 Serial Connection Setup
-
-### Check Arduino COM Port
-**Windows:**
-```cmd
-mode
-```
-
-**Python Alternative:**
-```python
-import serial.tools.list_ports
-print(serial.tools.list_ports.comports())
-```
-
-### Update COM Port
-If your Arduino is on a different port:
-1. Edit `gateway/serial_mqtt_bridge.py` line 16
-2. Change: `SERIAL_PORT = "COM3"` to your actual port
-
----
-
-## 🐛 Troubleshooting
-
-### Issue: Port 5000 Already in Use
-**Solution:**
-```cmd
-netstat -ano | findstr :5000
-taskkill /PID <PID> /F
-```
-
-### Issue: Arduino Not Responding
-**Check:**
-- ✅ Arduino is connected and powered
-- ✅ COM port is correct
-- ✅ Sketch is uploaded
-- ✅ Baud rate is 9600
-
-### Issue: MQTT Connection Failed
-**Solution:**
-- Check internet connection
-- Verify broker is `broker.hivemq.com`
-- Or run local MQTT broker (Mosquitto)
-
-### Issue: Web Page Won't Load
-**Check:**
-- Flask server is running (check terminal)
-- Correct URL: `http://localhost:5000`
-- Port 5000 is not blocked by firewall
-
----
-
-## 📡 MQTT Topics
-
-| Topic | Purpose | Example |
-|-------|---------|---------|
-| `home/smart_switch/cmd` | Send relay commands | R1_ON |
-| `home/smart_switch/status` | Receive relay status | ACK:R1_ON |
-| `home/smart_switch/relay/#` | Individual relay control | home/smart_switch/relay/1:on |
-
----
-
-## 🔐 Security Notes
-
-⚠️ **For Home Use Only:**
-- No authentication on public endpoints
-- MQTT broker is public (use local for sensitive deployments)
-- No SSL/HTTPS (use reverse proxy for internet access)
-
-**For Production:**
-- Use HTTPS/SSL
-- Implement authentication
-- Use private MQTT broker
-- Enable firewall rules
-
----
-
-## 📚 Component Details
-
-### Flask (web_app.py)
-- Serves web interface
-- Handles static files
-- CORS-enabled for local network
-
-### MQTT Bridge (gateway/serial_mqtt_bridge.py)
-- Receives MQTT messages
-- Converts to serial commands
-- Sends to Arduino
-
-### Arduino Sketch
-- Listens on serial port
-- Parses relay commands
-- Switches relays ON/OFF
-
----
-
-## 💡 Tips & Tricks
-
-### Access from Phone
-1. Get your PC IP: `ipconfig` → look for IPv4
-2. Open: `http://<YOUR_IP>:5000` on phone
-3. Save as bookmark for quick access
-
-### Run in Background (Windows)
-```cmd
-start python web_app.py
-```
-
-### Schedule Auto-Start
-Create Windows Task Scheduler to run `start.bat` at startup
-
----
-
-## 🆘 Getting Help
-
-**Check Logs:**
-- Terminal shows all Flask and MQTT messages
-- Browser console (F12) shows JavaScript errors
-- Arduino IDE serial monitor shows Arduino output
-
-**Common Commands:**
-```cmd
-# Stop Flask server
-Ctrl + C
-
-# Show active ports
-netstat -ano
-
-# Find Arduino port
-python -m serial.tools.list_ports
-
-# Test MQTT connection
-python -c "import paho.mqtt.client as mqtt; print('MQTT OK')"
-```
-
----
-
-## ✨ Features
-
-✅ Real-time relay control  
-✅ Web-based interface (responsive)  
-✅ MQTT bridge for IoT integration  
-✅ Arduino firmware included  
-✅ Error handling and logging  
-✅ Multi-device support  
-✅ Cross-platform (Windows, Mac, Linux)  
-
----
-
-## 📝 Version Info
-
-- **Python Version**: 3.7+
-- **Flask**: Latest
-- **pyserial**: 3.5+
-- **paho-mqtt**: 1.6+
-- **Arduino**: Uno/Mega/Nano
-
----
-
-## 🎓 Learning Resources
-
-- [Flask Beginner Guide](https://flask.palletsprojects.com/)
-- [MQTT Documentation](http://mqtt.org/)
-- [Arduino Getting Started](https://www.arduino.cc/en/Guide)
-- [PySerial Documentation](https://pyserial.readthedocs.io/)
-
----
-
-**Happy Smart Switching! 🚀**
-
+## Credits
+Built by **Praveena Kurukuladithya** — Cloud-based IoT project for Smart Switch control. 🚀

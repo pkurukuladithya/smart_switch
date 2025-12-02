@@ -4,85 +4,113 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Smart Switch - Praveena Kurukuladithya</title>
+  <script>
+    window.SMART_SWITCH_CONFIG = {
+      brokerUrl: "wss://c005101261304b20a212d3d7ccabe4e5.s1.eu.hivemq.cloud:8884/mqtt",
+      username: "praveena",
+      password: "Chandanee23$",
+      cmdTopicRoot: "home/smart_switch/relay",
+      stateTopicRoot: "home/smart_switch/state",
+      bridgeStatusTopic: "home/smart_switch/bridge/status"
+    };
+  </script>
+
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    /* Professional font override */
-    body {
-      font-family: 'Inter', sans-serif;
-    }
-
-    /* Toggle switch styling */
-    .toggle-bg {
-      background-color: #2d3748; /* dark gray */
-    }
-    .toggle-checked {
-      background-color: #0bc5ea; /* cyan */
-    }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .toggle-bg { background-color: #1f2937; }
+    .toggle-checked { background-color: #06b6d4; }
   </style>
 </head>
-<body class="bg-gray-900 min-h-screen flex flex-col items-center p-6 text-white">
+<body class="min-h-screen flex flex-col items-center p-6 text-white" style="background: radial-gradient(circle at 20% 20%, rgba(34,211,238,0.12), rgba(31,41,55,0.8)), radial-gradient(circle at 80% 0%, rgba(236,72,153,0.15), rgba(17,24,39,0.9)), #0b1220;">
 
   <!-- Header -->
   <header class="text-center mb-8">
-    <h1 class="text-4xl font-bold mb-2 text-cyan-400">Smart Switch</h1>
-    <p class="text-lg text-gray-300 mb-1">Developed by Praveena Kurukuladithya</p>
-    <p class="text-sm text-gray-500">Computer Science & Engineering Student | First-ever Cloud-based IoT Hardware Project</p>
+    <h1 class="text-4xl font-bold mb-2 text-cyan-300 drop-shadow">Smart Switch</h1>
+    <p class="text-lg text-gray-300 mb-1">Cloud-based IoT Relay Control</p>
+    <p class="text-sm text-gray-500">by Praveena Kurukuladithya</p>
   </header>
 
-  <!-- Relay Controls Card -->
-  <section class="bg-gray-800 rounded-2xl p-8 w-full max-w-2xl shadow-lg border border-gray-700">
-    <h2 class="text-2xl font-bold mb-6 text-cyan-300 text-center">Relay Controls</h2>
+  <div class="grid gap-6 w-full max-w-5xl md:grid-cols-3">
+    <!-- Status Card -->
+    <section class="bg-gray-800/70 backdrop-blur rounded-2xl p-6 shadow-lg border border-gray-700 md:col-span-1">
+      <h2 class="text-xl font-semibold text-cyan-200 mb-4">Gateway Status</h2>
+      <div class="space-y-3 text-sm">
+        <div>
+          <div class="text-gray-400">MQTT</div>
+          <div id="mqttStatus" class="text-white font-semibold">Connecting...</div>
+        </div>
+        <div>
+          <div class="text-gray-400">Gateway</div>
+          <div id="bridgeStatus" class="text-white font-semibold">Waiting for heartbeat...</div>
+        </div>
+        <div>
+          <div class="text-gray-400">Last action</div>
+          <div id="lastAction" class="text-white font-semibold">–</div>
+        </div>
+        <div>
+          <div class="text-gray-400">Relays</div>
+          <div id="relaySummary" class="text-white font-semibold">1=OFF, 2=OFF, 3=OFF, 4=OFF</div>
+        </div>
+      </div>
+    </section>
 
-    <!-- ALL Relay -->
-    <div class="flex justify-between items-center mb-4 p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
-      <span class="text-lg font-semibold">ALL Relays</span>
-      <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
-        <input type="checkbox" class="sr-only peer" id="allRelayToggle">
-        <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
-        <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
-      </label>
-    </div>
+    <!-- Controls Card -->
+    <section class="bg-gray-800/70 backdrop-blur rounded-2xl p-8 shadow-lg border border-gray-700 md:col-span-2">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold text-cyan-200">Relay Controls</h2>
+        <button id="resetBtn" class="px-4 py-2 text-sm font-semibold rounded-lg bg-gray-700 hover:bg-gray-600 border border-gray-600">Reset view</button>
+      </div>
 
-    <!-- Individual Relays -->
-    <div class="grid grid-cols-2 gap-4">
-      <div class="flex justify-between items-center p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
-        <span class="text-lg font-semibold">Relay 1</span>
+      <!-- ALL Relay -->
+      <div class="flex justify-between items-center mb-4 p-4 bg-gray-700/60 rounded-xl transition hover:bg-gray-600/70">
+        <span class="text-lg font-semibold">ALL Relays</span>
         <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
-          <input type="checkbox" class="sr-only peer" id="relay1Toggle">
+          <input type="checkbox" class="sr-only peer" id="allRelayToggle">
           <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
           <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
         </label>
       </div>
-      <div class="flex justify-between items-center p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
-        <span class="text-lg font-semibold">Relay 2</span>
-        <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
-          <input type="checkbox" class="sr-only peer" id="relay2Toggle">
-          <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
-          <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
-        </label>
-      </div>
-      <div class="flex justify-between items-center p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
-        <span class="text-lg font-semibold">Relay 3</span>
-        <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
-          <input type="checkbox" class="sr-only peer" id="relay3Toggle">
-          <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
-          <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
-        </label>
-      </div>
-      <div class="flex justify-between items-center p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
-        <span class="text-lg font-semibold">Relay 4</span>
-        <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
-          <input type="checkbox" class="sr-only peer" id="relay4Toggle">
-          <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
-          <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
-        </label>
-      </div>
-    </div>
 
-    <!-- Status -->
-    <div id="status" class="mt-6 text-center font-semibold text-lg text-cyan-300">Connecting to MQTT...</div>
-  </section>
+      <!-- Individual Relays -->
+      <div class="grid grid-cols-2 gap-4">
+        <div class="flex justify-between items-center p-4 bg-gray-700/60 rounded-xl transition hover:bg-gray-600/70">
+          <span class="text-lg font-semibold">Relay 1</span>
+          <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+            <input type="checkbox" class="sr-only peer" id="relay1Toggle">
+            <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+            <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+          </label>
+        </div>
+        <div class="flex justify-between items-center p-4 bg-gray-700/60 rounded-xl transition hover:bg-gray-600/70">
+          <span class="text-lg font-semibold">Relay 2</span>
+          <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+            <input type="checkbox" class="sr-only peer" id="relay2Toggle">
+            <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+            <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+          </label>
+        </div>
+        <div class="flex justify-between items-center p-4 bg-gray-700/60 rounded-xl transition hover:bg-gray-600/70">
+          <span class="text-lg font-semibold">Relay 3</span>
+          <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+            <input type="checkbox" class="sr-only peer" id="relay3Toggle">
+            <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+            <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+          </label>
+        </div>
+        <div class="flex justify-between items-center p-4 bg-gray-700/60 rounded-xl transition hover:bg-gray-600/70">
+          <span class="text-lg font-semibold">Relay 4</span>
+          <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+            <input type="checkbox" class="sr-only peer" id="relay4Toggle">
+            <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+            <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+          </label>
+        </div>
+      </div>
+    </section>
+  </div>
 
   <!-- Footer / About -->
   <footer class="mt-10 text-center text-gray-400">
@@ -92,53 +120,132 @@
 
   <!-- MQTT JS -->
   <script>
+    const config = Object.assign({
+      brokerUrl: "wss://c005101261304b20a212d3d7ccabe4e5.s1.eu.hivemq.cloud:8884/mqtt",
+      username: "",
+      password: "",
+      cmdTopicRoot: "home/smart_switch/relay",
+      stateTopicRoot: "home/smart_switch/state",
+      bridgeStatusTopic: "home/smart_switch/bridge/status"
+    }, window.SMART_SWITCH_CONFIG || {});
+
     const mqttOptions = {
       connectTimeout: 4000,
-      username: "praveena",
-      password: "Chandanee23$",
+      username: config.username,
+      password: config.password,
       keepalive: 60,
       clean: true
     };
 
-    const client = mqtt.connect("wss://c005101261304b20a212d3d7ccabe4e5.s1.eu.hivemq.cloud:8884/mqtt", mqttOptions);
-    const statusEl = document.getElementById('status');
+    const client = mqtt.connect(config.brokerUrl, mqttOptions);
+    const mqttStatus = document.getElementById("mqttStatus");
+    const bridgeStatus = document.getElementById("bridgeStatus");
+    const lastAction = document.getElementById("lastAction");
+    const relaySummary = document.getElementById("relaySummary");
+    const resetBtn = document.getElementById("resetBtn");
 
-    client.on('connect', () => {
-      statusEl.textContent = "Connected to MQTT broker ✅";
-    });
+    const toggles = {
+      ALL: document.getElementById("allRelayToggle"),
+      "1": document.getElementById("relay1Toggle"),
+      "2": document.getElementById("relay2Toggle"),
+      "3": document.getElementById("relay3Toggle"),
+      "4": document.getElementById("relay4Toggle")
+    };
 
-    client.on('error', (err) => {
-      console.error("MQTT error:", err);
-      statusEl.textContent = "Connection Error ❌";
-    });
+    let suppressPublish = false;
+    const relayState = { "1": "OFF", "2": "OFF", "3": "OFF", "4": "OFF" };
+
+    function renderSummary() {
+      relaySummary.textContent = `1=${relayState["1"]}, 2=${relayState["2"]}, 3=${relayState["3"]}, 4=${relayState["4"]}`;
+    }
+
+    function setToggle(relay, state) {
+      const el = toggles[relay];
+      if (!el) return;
+      suppressPublish = true;
+      el.checked = state === "ON";
+      suppressPublish = false;
+    }
+
+    function resetView() {
+      Object.keys(relayState).forEach(r => {
+        relayState[r] = "OFF";
+        setToggle(r, "OFF");
+      });
+      setToggle("ALL", "OFF");
+      renderSummary();
+      lastAction.textContent = "View reset to OFF";
+    }
 
     function sendCommand(relay, msg) {
-      const topic = `home/smart_switch/relay/${relay}`;
+      const topic = `${config.cmdTopicRoot}/${relay}`;
       client.publish(topic, msg, { qos: 0, retain: false }, (err) => {
-        if(err){
-          statusEl.textContent = `Failed to send ${msg} to ${relay}`;
+        if (err) {
+          lastAction.textContent = `Failed to send ${msg} to ${relay}`;
         } else {
-          statusEl.textContent = `Sent "${msg}" to Relay ${relay} ✅`;
+          lastAction.textContent = `Sent "${msg}" to Relay ${relay}`;
         }
       });
     }
 
-    // Setup toggle events
-    const toggleMap = [
-      {id: "allRelayToggle", relay: "ALL"},
-      {id: "relay1Toggle", relay: "1"},
-      {id: "relay2Toggle", relay: "2"},
-      {id: "relay3Toggle", relay: "3"},
-      {id: "relay4Toggle", relay: "4"},
-    ];
+    client.on("connect", () => {
+      mqttStatus.textContent = "Connected";
+      resetView();
+      client.subscribe(`${config.stateTopicRoot}/#`);
+      client.subscribe(config.bridgeStatusTopic);
+    });
 
-    toggleMap.forEach(item => {
-      const el = document.getElementById(item.id);
-      el.addEventListener('change', () => {
+    client.on("reconnect", () => {
+      mqttStatus.textContent = "MQTT: Reconnecting...";
+    });
+
+    client.on("error", (err) => {
+      console.error("MQTT error:", err);
+      mqttStatus.textContent = "MQTT: Error";
+    });
+
+    client.on("close", () => {
+      mqttStatus.textContent = "MQTT: Disconnected";
+    });
+
+    client.on("message", (topic, payload, packet) => {
+      const msg = payload.toString().toUpperCase();
+      if (topic === config.bridgeStatusTopic) {
+        bridgeStatus.textContent = `Gateway: ${msg}`;
+        return;
+      }
+
+      if (topic.startsWith(config.stateTopicRoot)) {
+        if (packet?.retain) {
+          lastAction.textContent = "Ignored retained state";
+          return;
+        }
+        const relay = topic.split("/").pop().toUpperCase();
+        if (relay === "ALL") {
+          ["1", "2", "3", "4"].forEach(r => {
+            relayState[r] = msg;
+            setToggle(r, msg);
+          });
+          setToggle("ALL", msg);
+        } else {
+          relayState[relay] = msg;
+          setToggle(relay, msg);
+        }
+        renderSummary();
+        lastAction.textContent = `State: Relay ${relay} is ${msg}`;
+      }
+    });
+
+    // Setup toggle events
+    Object.entries(toggles).forEach(([relay, el]) => {
+      el.addEventListener("change", () => {
+        if (suppressPublish) return;
         const msg = el.checked ? "ON" : "OFF";
-        sendCommand(item.relay, msg);
+        sendCommand(relay, msg);
       });
     });
+
+    resetBtn.addEventListener("click", resetView);
   </script>
 
 </body>

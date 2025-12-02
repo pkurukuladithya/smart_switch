@@ -1,111 +1,129 @@
-import serial
-import paho.mqtt.client as mqtt
+"""
+Simple MQTT-to-serial bridge for Smart Switch.
+
+Behavior closely matches your earlier working version:
+- Subscribes to home/smart_switch/relay/# and forwards payload to Arduino as "<relay>:<payload>\n"
+- Prints any serial output from the Arduino
+"""
+
 import time
 
+import paho.mqtt.client as mqtt
+import serial
+
 # ------------------------------
-# MQTT SETTINGS (HiveMQ Serverless)
+# Hard-coded settings
 # ------------------------------
 MQTT_BROKER = "c005101261304b20a212d3d7ccabe4e5.s1.eu.hivemq.cloud"
 MQTT_PORT = 8883
 MQTT_USERNAME = "praveena"
 MQTT_PASSWORD = "Chandanee23$"
-
-# Topic format:
-# home/smart_switch/relay/1
-# home/smart_switch/relay/2
-# etc.
 MQTT_TOPIC = "home/smart_switch/relay"
+MQTT_STATE_TOPIC = "home/smart_switch/state"
 
-# ------------------------------
-# SERIAL SETTINGS
-# ------------------------------
 SERIAL_PORT = "COM3"
 BAUD_RATE = 9600
 
-ser = None  # global serial reference
+ser = None
+mqtt_client = None
 
 
-# ----------------------------------------------------
-# MQTT CALLBACKS
-# ----------------------------------------------------
 def on_connect(client, userdata, flags, rc):
     print("Connected to MQTT broker with rc =", rc)
-    # Subscribe to ALL relay commands
     client.subscribe(MQTT_TOPIC + "/#")
 
 
 def on_message(client, userdata, msg):
     global ser
-    payload = msg.payload.decode()
+    payload = msg.payload.decode().strip()
     topic = msg.topic
 
-    print(f"[MQTT] {topic} → {payload}")
+    print(f"[MQTT] {topic} -> {payload}")
 
-    # Extract relay number from topic
-    # Example: home/smart_switch/relay/2  → "2"
     relay_num = topic.split("/")[-1]
-
-    # Command format for Arduino:  "2:ON\n"
     command = f"{relay_num}:{payload}\n"
     print("[SERIAL] Sending:", command.strip())
 
-    if ser:
-        ser.write(command.encode())
+    if ser and ser.is_open:
+        try:
+            ser.write(command.encode())
+        except Exception as e:
+            print("ERROR writing to serial:", e)
 
 
-# ----------------------------------------------------
-# SERIAL INITIALIZATION
-# ----------------------------------------------------
-print("Opening serial port", SERIAL_PORT)
+def publish_state_from_ack(line: str):
+    """
+    Parse ACK:<relay>:<state> and publish to MQTT_STATE_TOPIC/<relay>.
+    """
+    global mqtt_client
+    payload = line[4:]
+    parts = [p.strip().upper() for p in payload.replace(" ", ":").split(":") if p.strip()]
+    if len(parts) < 2:
+        return
+    relay, state = parts[0], parts[1]
+    if relay not in {"1", "2", "3", "4", "ALL"}:
+        return
+    if state not in {"ON", "OFF"}:
+        return
 
-try:
-    ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)
-    time.sleep(2)
-    print("Serial Connected to", SERIAL_PORT)
-except Exception as e:
-    print("ERROR: Could not open serial port!", e)
-    exit(1)
-
-
-# ----------------------------------------------------
-# MQTT INITIALIZATION
-# ----------------------------------------------------
-client = mqtt.Client()               # MQTT v3.1.1 (works best with HiveMQ)
-client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
-
-# TLS enabled — no custom CA needed for serverless plan
-client.tls_set()
-
-client.on_connect = on_connect
-client.on_message = on_message
-
-print("Connecting to MQTT broker...")
-client.connect(MQTT_BROKER, MQTT_PORT, keepalive=60)
-
-# Start MQTT network loop
-client.loop_start()
-
-print("\n===== SERIAL ↔ MQTT BRIDGE RUNNING =====\n")
+    if mqtt_client:
+        topic = f"{MQTT_STATE_TOPIC}/{relay}"
+        try:
+            mqtt_client.publish(topic, state, qos=0, retain=False)
+            print(f"[MQTT] Published state {state} -> {topic}")
+            if relay == "ALL":
+                for r in ("1", "2", "3", "4"):
+                    mqtt_client.publish(f"{MQTT_STATE_TOPIC}/{r}", state, qos=0, retain=False)
+        except Exception as e:
+            print("ERROR publishing state:", e)
 
 
-# ----------------------------------------------------
-# MAIN LOOP (Monitor Serial output)
-# ----------------------------------------------------
-try:
-    while True:
-        if ser.in_waiting > 0:
-            data = ser.readline().decode(errors="ignore").strip()
-            if data:
-                print("[SERIAL] Arduino says:", data)
+def main():
+    global ser, mqtt_client
 
-        time.sleep(0.1)
+    print("Opening serial port", SERIAL_PORT)
+    try:
+        ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)
+        time.sleep(2)
+        print("Serial Connected to", SERIAL_PORT)
+    except Exception as e:
+        print("ERROR: Could not open serial port!", e)
+        return
 
-except KeyboardInterrupt:
-    print("\nStopping bridge...")
+    client = mqtt.Client()
+    client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
+    client.tls_set()  # HiveMQ serverless uses TLS
+    client.on_connect = on_connect
+    client.on_message = on_message
 
-finally:
-    client.loop_stop()
-    if ser:
-        ser.close()
+    print("Connecting to MQTT broker...")
+    client.connect(MQTT_BROKER, MQTT_PORT, keepalive=60)
+    client.loop_start()
+    mqtt_client = client
 
-    print("Closed cleanly.")
+    print("\n===== SERIAL <-> MQTT BRIDGE RUNNING =====\n")
+
+    try:
+        while True:
+            if ser.in_waiting > 0:
+                data = ser.readline().decode(errors="ignore").strip()
+                if data:
+                    print("[SERIAL] Arduino says:", data)
+                    if data.startswith("ACK:"):
+                        publish_state_from_ack(data)
+            time.sleep(0.05)
+    except KeyboardInterrupt:
+        print("\nStopping bridge...")
+    finally:
+        client.loop_stop()
+        try:
+            client.disconnect()
+        except Exception:
+            pass
+        if ser and ser.is_open:
+            ser.close()
+        print("Closed cleanly.")
+
+
+if __name__ == "__main__":
+    main()

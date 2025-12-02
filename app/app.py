@@ -1,19 +1,31 @@
-from flask import Flask, render_template, request, jsonify
-import serial
+import os
 import time
+import serial
+from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 
-# CHANGE COM PORT HERE
-try:
-    arduino = serial.Serial('COM3', 9600, timeout=1)
-    time.sleep(2)  # allow Arduino reset
-except Exception as e:
-    print(f"ERROR: Cannot open serial port - {e}")
-    arduino = None
+SERIAL_PORT = os.getenv("SMART_SWITCH_SERIAL_PORT", "COM3")
+BAUD_RATE = int(os.getenv("SMART_SWITCH_SERIAL_BAUD", "9600"))
+arduino = None
+
+
+def ensure_serial():
+    """Open the serial port if needed and return whether it is available."""
+    global arduino
+    if arduino and arduino.is_open:
+        return True
+    try:
+        arduino = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=1)
+        time.sleep(2)  # allow Arduino reset
+        return True
+    except Exception as e:
+        print(f"ERROR: Cannot open serial port - {e}")
+        arduino = None
+        return False
 
 def send_cmd(cmd):
-    if not arduino or not arduino.is_open:
+    if not ensure_serial():
         return "ERROR: Serial port not available"
     try:
         arduino.write((cmd + "\n").encode())
@@ -28,16 +40,29 @@ def index():
 
 @app.route("/control", methods=["POST"])
 def control():
-    relay = request.json.get("relay")
-    action = request.json.get("action")
-    cmd = f"{relay}_{action}"
+    relay = request.json.get("relay", "").strip().lower()
+    action = request.json.get("action", "").strip().lower()
+
+    relay_map = {
+        "relay1": "1",
+        "relay2": "2",
+        "relay3": "3",
+        "relay4": "4",
+    }
+    relay_id = relay_map.get(relay)
+    if not relay_id or action not in {"on", "off"}:
+        return jsonify({"result": "ERROR: Invalid relay or action"}), 400
+
+    cmd = f"{relay_id}:{action.upper()}"
     result = send_cmd(cmd)
     return jsonify({"result": result})
 
 @app.route("/all", methods=["POST"])
 def all_relays():
-    action = request.json.get("action")
-    cmd = f"all_{action}"
+    action = request.json.get("action", "").strip().lower()
+    if action not in {"on", "off"}:
+        return jsonify({"result": "ERROR: Invalid action"}), 400
+    cmd = f"ALL:{action.upper()}"
     result = send_cmd(cmd)
     return jsonify({"result": result})
 
