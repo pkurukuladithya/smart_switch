@@ -5,13 +5,22 @@ import time
 app = Flask(__name__)
 
 # CHANGE COM PORT HERE
-arduino = serial.Serial('COM3', 9600, timeout=1)
-time.sleep(2)  # allow Arduino reset
+try:
+    arduino = serial.Serial('COM3', 9600, timeout=1)
+    time.sleep(2)  # allow Arduino reset
+except Exception as e:
+    print(f"ERROR: Cannot open serial port - {e}")
+    arduino = None
 
 def send_cmd(cmd):
-    arduino.write((cmd + "\n").encode())
-    time.sleep(0.1)
-    return arduino.readline().decode().strip()
+    if not arduino or not arduino.is_open:
+        return "ERROR: Serial port not available"
+    try:
+        arduino.write((cmd + "\n").encode())
+        time.sleep(0.1)
+        return arduino.readline().decode().strip()
+    except Exception as e:
+        return f"ERROR: {e}"
 
 @app.route("/")
 def index():
@@ -33,4 +42,8 @@ def all_relays():
     return jsonify({"result": result})
 
 if __name__ == "__main__":
-    app.run(debug=False, host="0.0.0.0", port=5000)
+    try:
+        app.run(debug=False, host="0.0.0.0", port=5000)
+    finally:
+        if arduino and arduino.is_open:
+            arduino.close()

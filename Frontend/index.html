@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Switch - Praveena Kurukuladithya</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Professional font override */
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Toggle switch styling */
+    .toggle-bg {
+      background-color: #2d3748; /* dark gray */
+    }
+    .toggle-checked {
+      background-color: #0bc5ea; /* cyan */
+    }
+  </style>
+</head>
+<body class="bg-gray-900 min-h-screen flex flex-col items-center p-6 text-white">
+
+  <!-- Header -->
+  <header class="text-center mb-8">
+    <h1 class="text-4xl font-bold mb-2 text-cyan-400">Smart Switch</h1>
+    <p class="text-lg text-gray-300 mb-1">Developed by Praveena Kurukuladithya</p>
+    <p class="text-sm text-gray-500">Computer Science & Engineering Student | First-ever Cloud-based IoT Hardware Project</p>
+  </header>
+
+  <!-- Relay Controls Card -->
+  <section class="bg-gray-800 rounded-2xl p-8 w-full max-w-2xl shadow-lg border border-gray-700">
+    <h2 class="text-2xl font-bold mb-6 text-cyan-300 text-center">Relay Controls</h2>
+
+    <!-- ALL Relay -->
+    <div class="flex justify-between items-center mb-4 p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
+      <span class="text-lg font-semibold">ALL Relays</span>
+      <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+        <input type="checkbox" class="sr-only peer" id="allRelayToggle">
+        <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+        <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+      </label>
+    </div>
+
+    <!-- Individual Relays -->
+    <div class="grid grid-cols-2 gap-4">
+      <div class="flex justify-between items-center p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
+        <span class="text-lg font-semibold">Relay 1</span>
+        <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+          <input type="checkbox" class="sr-only peer" id="relay1Toggle">
+          <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+          <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+        </label>
+      </div>
+      <div class="flex justify-between items-center p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
+        <span class="text-lg font-semibold">Relay 2</span>
+        <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+          <input type="checkbox" class="sr-only peer" id="relay2Toggle">
+          <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+          <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+        </label>
+      </div>
+      <div class="flex justify-between items-center p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
+        <span class="text-lg font-semibold">Relay 3</span>
+        <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+          <input type="checkbox" class="sr-only peer" id="relay3Toggle">
+          <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+          <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+        </label>
+      </div>
+      <div class="flex justify-between items-center p-4 bg-gray-700 rounded-xl transition hover:bg-gray-600">
+        <span class="text-lg font-semibold">Relay 4</span>
+        <label class="relative inline-flex items-center cursor-pointer w-14 h-8">
+          <input type="checkbox" class="sr-only peer" id="relay4Toggle">
+          <div class="absolute inset-0 toggle-bg rounded-full peer-checked:toggle-checked transition-colors"></div>
+          <div class="absolute left-1 top-1 w-6 h-6 bg-gray-200 rounded-full shadow-md peer-checked:translate-x-6 transition-transform"></div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div id="status" class="mt-6 text-center font-semibold text-lg text-cyan-300">Connecting to MQTT...</div>
+  </section>
+
+  <!-- Footer / About -->
+  <footer class="mt-10 text-center text-gray-400">
+    <p>Created by Praveena Kurukuladithya</p>
+    <p>Cloud-based IoT Smart Switch Project | Computer Science & Engineering Student</p>
+  </footer>
+
+  <!-- MQTT JS -->
+  <script>
+    const mqttOptions = {
+      connectTimeout: 4000,
+      username: "praveena",
+      password: "Chandanee23$",
+      keepalive: 60,
+      clean: true
+    };
+
+    const client = mqtt.connect("wss://c005101261304b20a212d3d7ccabe4e5.s1.eu.hivemq.cloud:8884/mqtt", mqttOptions);
+    const statusEl = document.getElementById('status');
+
+    client.on('connect', () => {
+      statusEl.textContent = "Connected to MQTT broker ✅";
+    });
+
+    client.on('error', (err) => {
+      console.error("MQTT error:", err);
+      statusEl.textContent = "Connection Error ❌";
+    });
+
+    function sendCommand(relay, msg) {
+      const topic = `home/smart_switch/relay/${relay}`;
+      client.publish(topic, msg, { qos: 0, retain: false }, (err) => {
+        if(err){
+          statusEl.textContent = `Failed to send ${msg} to ${relay}`;
+        } else {
+          statusEl.textContent = `Sent "${msg}" to Relay ${relay} ✅`;
+        }
+      });
+    }
+
+    // Setup toggle events
+    const toggleMap = [
+      {id: "allRelayToggle", relay: "ALL"},
+      {id: "relay1Toggle", relay: "1"},
+      {id: "relay2Toggle", relay: "2"},
+      {id: "relay3Toggle", relay: "3"},
+      {id: "relay4Toggle", relay: "4"},
+    ];
+
+    toggleMap.forEach(item => {
+      const el = document.getElementById(item.id);
+      el.addEventListener('change', () => {
+        const msg = el.checked ? "ON" : "OFF";
+        sendCommand(item.relay, msg);
+      });
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Smart Switch</title>
+<style>
+body{font-family:Arial;text-align:center;margin:20px}
+button{padding:10px 18px;margin:6px}
+pre{background:#f5f5f5;padding:10px;text-align:left;max-height:200px;overflow:auto}
+</style>
+</head>
+<body>
+<h1>Smart Switch (MQTT)</h1>
+<div>
+<button onclick="send('R1_ON')">R1 ON</button>
+<button onclick="send('R1_OFF')">R1 OFF</button><br>
+<button onclick="send('R2_ON')">R2 ON</button>
+<button onclick="send('R2_OFF')">R2 OFF</button><br>
+<button onclick="send('R3_ON')">R3 ON</button>
+<button onclick="send('R3_OFF')">R3 OFF</button><br>
+<button onclick="send('R4_ON')">R4 ON</button>
+<button onclick="send('R4_OFF')">R4 OFF</button><br>
+<button onclick="send('ALL_ON')">ALL ON</button>
+<button onclick="send('ALL_OFF')">ALL OFF</button>
+</div>
+
+
+<h3>Log</h3>
+<pre id="log"></pre>
+
+
+<script src="https://unpkg.com/paho-mqtt/mqttws31.min.js"></script>
+<script>
+const host = "broker.hivemq.com"; // change if using another broker
+const port = 8000; // WebSocket port for your broker (HiveMQ public ws=8000)
+const clientId = "webclient_" + Math.random().toString(16).substr(2,8);
+const topicCmd = "home/smart_switch/cmd";
+const topicStatus = "home/smart_switch/status";
+
+
+const client = new Paho.MQTT.Client(host, port, clientId);
+client.onConnectionLost = (resp) => log('connection lost: '+resp.errorMessage);
+client.onMessageArrived = (message) => log('STATUS: ' + message.payloadString);
+
+
+client.connect({
+onSuccess: () => { log('connected to broker'); client.subscribe(topicStatus); },
+onFailure: (err) => log('connect failed: ' + JSON.stringify(err)),
+useSSL: false
+});
+
+
+function send(payload){
+const msg = new Paho.MQTT.Message(payload);
+msg.destinationName = topicCmd;
+client.send(msg);
+log('Sent: '+payload);
+}
+
+
+function log(s){
+const p = document.getElementById('log');
+p.textContent = p.textContent + s + '\n';
+}
+</script>
+</body>
+</html>
